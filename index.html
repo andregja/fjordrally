@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="no"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path fill='%23e8483c' d='M0 0h8v8H0z'/><path fill='%23ffd23e' d='M2 1h4v1H3v1h2v1H3v3H2z'/></svg>">
+<title>Fjordrally</title>
+<meta name="description" content="Et norsk kartspill rett i nettleseren, for 1–4 spillere.">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0e1730;color:#e8eef8;font:15px/1.5 system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:relative;width:min(100vw,calc((100dvh - 64px)*5/3));aspect-ratio:5/3;background:#14203a}
+#game:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000}
+canvas{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated;outline:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#14203a;color:#ffd23e;font-weight:600}
+#msg[hidden]{display:none}
+footer{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;align-items:center;font-size:13px;color:#b8c8e0;padding:0 12px}
+kbd{background:#26365a;border-radius:4px;padding:1px 6px;color:#fff;font:inherit}
+a{color:#ffb04a}
+button{font:inherit;color:#fff;background:#c23a30;border:0;border-radius:6px;padding:5px 12px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #ffd23e;outline-offset:2px}
+#touch{display:none}
+.on #touch{display:block}
+#touch b{position:fixed;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:#0e1730a0;border:2px solid #ffffff90;font-size:13px;color:#fff;z-index:2}
+#touch b.d{background:#e8483ccc}
+@media (pointer:coarse){#game{width:min(100vw,calc(100dvh*5/3))}footer{display:none}}
+@media (pointer:coarse) and (orientation:portrait){body{justify-content:flex-start}}
+</style></head><body>
+<div id="game"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas><div id="msg">Laster Fjordrally …</div>
+<div id="touch"></div></div>
+<footer><span><kbd>←</kbd> <kbd>→</kbd> styr</span><span><kbd>↑</kbd> gass</span><span><kbd>↓</kbd> brems</span><span><kbd>X</kbd> sladd</span><span><kbd>C</kbd> turbo</span><span><kbd>Mellomrom</kbd> gjenstand</span><span><kbd>Enter</kbd> velg / pause</span><span><kbd>Esc</kbd> tilbake</span>
+<button id="fs">Fullskjerm</button><a href="https://github.com/andregja/fjordrally">Kildekode</a></footer>
+<script>
+const msg=document.getElementById('msg'),canvas=document.getElementById('canvas'),game=document.getElementById('game');
+var Module={canvas,onRuntimeInitialized(){setTimeout(()=>{msg.hidden=true;canvas.focus()},0)},onAbort(){msg.hidden=false;msg.textContent='Spillet stoppet. Last siden på nytt.'}};
+document.getElementById('fs').onclick=()=>{game.requestFullscreen?.();canvas.focus()};
+// Touch: bitene er de samme som i input.h
+const defs=[['◀',256,'left:14px;bottom:24px'],['▶',512,'left:94px;bottom:24px'],['▲',64,'left:54px;bottom:164px'],['▼',128,'left:54px;bottom:94px'],
+ ['Gass',1,'right:14px;bottom:24px'],['Brems',2,'right:94px;bottom:24px'],['Sladd',4,'right:14px;bottom:104px'],['Turbo',1024,'right:94px;bottom:104px'],['Bruk',8,'right:14px;bottom:184px'],['Pause',16,'right:14px;top:14px']];
+const box=document.getElementById('touch'),els=defs.map(([t,bit,css])=>{const b=document.createElement('b');b.textContent=t;b.style.cssText=css;b.bit=bit;box.append(b);return b});
+function touch(e){document.body.classList.add('on');if(e.cancelable&&!e.target.closest('footer'))e.preventDefault();let bits=0;
+ for(const b of els)b.classList.remove('d');
+ for(const t of e.touches){const b=document.elementFromPoint(t.clientX,t.clientY);if(b&&b.bit){bits|=b.bit;b.classList.add('d')}}
+ if(Module._web_touch)Module._web_touch(bits)}
+for(const n of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(n,touch,{passive:false});
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('on');
+</script><script async src="fjordrally.js" onerror="msg.textContent='Fikk ikke lastet spillet.'"></script></body></html>
