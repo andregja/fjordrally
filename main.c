@@ -13,9 +13,14 @@ typedef struct{float x,y,z,vx,vy,vz;u32 c;int life;float r;}Part;
 static Kart K[NK];static Shot shots[40];static Part parts[260];static int nk,rt,laps=LAPS,diff=1,auto_all;
 enum{MODE_CUP,MODE_SINGLE,MODE_TIME};static int mode=MODE_SINGLE,players=1,pch[4]={0,1,2,3},pready[4],trk,cuprace,pts[NK],gained[NK];
 static int besttime[4],bestlap[4];static char savepath[512];
+#ifdef __EMSCRIPTEN__
+static void load_save(void){for(int i=0;i<8;i++){int v=EM_ASM_INT({try{return parseInt(localStorage.getItem("fjordrally"+$0))||0}catch(e){return 0}},i);(i&1?bestlap:besttime)[i/2]=v;}}
+static void save(void){if(auto_all)return;for(int i=0;i<8;i++)EM_ASM({try{localStorage.setItem("fjordrally"+$0,$1)}catch(e){}},i,(i&1?bestlap:besttime)[i/2]);}
+#else
 static void load_save(void){char*p=SDL_GetPrefPath("fjordrally","fjordrally");if(!p)return;snprintf(savepath,sizeof savepath,"%stider.txt",p);SDL_free(p);
   FILE*f=fopen(savepath,"r");if(f){for(int i=0;i<4;i++)if(fscanf(f,"%d %d",&besttime[i],&bestlap[i])!=2)break;fclose(f);}}
 static void save(void){if(!savepath[0]||auto_all)return;FILE*f=fopen(savepath,"w");if(f){for(int i=0;i<4;i++)fprintf(f,"%d %d\n",besttime[i],bestlap[i]);fclose(f);}}
+#endif
 static float hear(float x,float y){float b=0;for(int i=0;i<nk;i++)if(K[i].human){float v=1-hypotf(K[i].x-x,K[i].y-y)/500;if(v>b)b=v;}return b;}
 static void puff(float x,float y,float z,u32 c,int n,float sp,float r){for(int i=0;i<260&&n;i++)if(!parts[i].life){n--;
   parts[i]=(Part){x+frnd()*6-3,y+frnd()*6-3,z,(frnd()-.5f)*sp,(frnd()-.5f)*sp,frnd()*sp*.6f+.2f,c,14+rnd()%14,r*(.6f+frnd()*.7f)};}}
@@ -291,9 +296,26 @@ static int selftest(const char*dir){char p[600];int bad=0;sprites_init(prog);
   players=1;to_title();for(int i=0;i<300;i++)race_step(),cam_follow(0,0);
   for(st=ST_TITLE;st<=ST_HELP;st++){if(st==ST_RACE)continue;if(st==ST_RESULT){mode=MODE_CUP;auto_all=0;}if(st==ST_CHAR)players=3;else players=1;draw();snprintf(p,600,"%s/menu%d.bmp",dir,st);shot(p);}
   return bad;}
+static int bench,frames;static Uint32 b0;static Uint64 fq,last;static double acc;
+static void frame_step(void){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)quit=1;if(e.type==SDL_JOYDEVICEADDED||e.type==SDL_JOYDEVICEREMOVED){pads_scan();}}
+  Uint64 n=SDL_GetPerformanceCounter();acc+=(double)(n-last)/fq*60;last=n;if(acc>6)acc=6;
+  if(acc<1){
+#ifndef __EMSCRIPTEN__
+    SDL_Delay(1);
+#endif
+    return;}
+  while(acc>=1){input_poll(players);int s0=st;update();acc-=1;if(st!=s0){for(int i=0;i<4;i++)ctl[i].edge=0;}}
+#ifdef __EMSCRIPTEN__
+  if(quit){quit=0;if(st!=ST_TITLE)to_title();} // ingenting aa avslutte til i nettleseren
+#endif
+  draw();present();frames++;
+  if(bench&&SDL_GetTicks()-b0>8000){fprintf(stderr,"fps: %.1f\n",frames*1000./(SDL_GetTicks()-b0));quit=1;}}
 int main(int c,char**v){setvbuf(stdout,NULL,_IOLBF,0);
   if(c>2&&!strcmp(v[1],"--test"))return selftest(v[2]);
-  int windowed=c>1&&!strcmp(v[1],"--window"),bench=c>1&&!strcmp(v[1],"--bench");
+  int windowed=c>1&&!strcmp(v[1],"--window");bench=c>1&&!strcmp(v[1],"--bench");
+#ifdef __EMSCRIPTEN__
+  windowed=1;
+#endif
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","1");
   if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_GAMECONTROLLER)){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
   if(SDL_InitSubSystem(SDL_INIT_AUDIO))fprintf(stderr,"lyd: %s\n",SDL_GetError());
@@ -305,11 +327,9 @@ int main(int c,char**v){setvbuf(stdout,NULL,_IOLBF,0);
   SDL_RenderSetLogicalSize(ren,W,H);SDL_ShowCursor(0);tex=SDL_CreateTexture(ren,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);
   load_save();audio_init();Uint32 t0=SDL_GetTicks();rs=(t0^(u32)SDL_GetPerformanceCounter())|1;prog(0,1);sprites_init(prog);pads_scan();to_title();
   fprintf(stderr,"lastet paa %u ms, lyd: %s\n",SDL_GetTicks()-t0,adev?SDL_GetCurrentAudioDriver():"ingen");
-  Uint64 fq=SDL_GetPerformanceFrequency(),last=SDL_GetPerformanceCounter();double acc=0;int frames=0;Uint32 b0=SDL_GetTicks();
-  while(!quit){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)quit=1;if(e.type==SDL_JOYDEVICEADDED||e.type==SDL_JOYDEVICEREMOVED){pads_scan();}}
-    Uint64 n=SDL_GetPerformanceCounter();acc+=(double)(n-last)/fq*60;last=n;if(acc>6)acc=6;
-    if(acc<1){SDL_Delay(1);continue;}
-    while(acc>=1){input_poll(players);int s0=st;update();acc-=1;if(st!=s0){for(int i=0;i<4;i++)ctl[i].edge=0;}}
-    draw();present();frames++;
-    if(bench&&SDL_GetTicks()-b0>8000){fprintf(stderr,"fps: %.1f\n",frames*1000./(SDL_GetTicks()-b0));break;}}
+  fq=SDL_GetPerformanceFrequency();last=SDL_GetPerformanceCounter();b0=SDL_GetTicks();
+#ifdef __EMSCRIPTEN__
+  emscripten_set_main_loop(frame_step,0,1);
+#endif
+  while(!quit)frame_step();
   if(adev)SDL_CloseAudioDevice(adev);SDL_Quit();return 0;}

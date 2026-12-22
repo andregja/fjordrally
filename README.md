@@ -2,6 +2,8 @@
 
 *A Norwegian-themed kart racer for RetroPie and Linux, for 1–4 players. Plain C and SDL2 with no asset files: all graphics, music and sound are generated in code. The in-game text is in Norwegian.*
 
+**[▶ Spill i nettleseren / Play in your browser](https://andregja.github.io/fjordrally/)**
+
 ![Fjordrunden](docs/fjordrunden.png)
 
 | Høyfjellet | Bryggekanten | Delt skjerm |
@@ -27,6 +29,15 @@ Start EmulationStation på nytt. Spillet ligger under **Ports**. Mangler Ports i
 ```sh
 make && ./fjordrally --window
 ```
+
+## Kjøre i nettleseren
+
+```sh
+make web-docker   # eller "make web" hvis du har emscripten installert
+python3 -m http.server -d dist
+```
+
+Åpne deretter <http://localhost:8000>. Nettversjonen støtter tastatur, kontroller og touch. Rekorder lagres i nettleseren.
 
 ## Kontroller
 

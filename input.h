@@ -54,11 +54,16 @@ static void key_read(int set,int*b){const Uint8*k=SDL_GetKeyboardState(NULL);
     if(K(RSHIFT)||K(X))*b|=B_DRIFT;if(K(C))*b|=B_TURBO;if(K(RCTRL)||K(SPACE)||K(Z))*b|=B_ITEM;if(K(RETURN))*b|=B_START;if(K(ESCAPE))*b|=B_SEL;}
   else{if(K(W))*b|=B_UP|B_GAS;if(K(S))*b|=B_DOWN|B_BRAKE;if(K(A))*b|=B_LEFT;if(K(D))*b|=B_RIGHT;if(K(LSHIFT))*b|=B_DRIFT;if(K(Q))*b|=B_TURBO;if(K(LCTRL)||K(E))*b|=B_ITEM;}}
 static Ctl ctl[4];
+static int touch_bits; // satt av touch-knappene i nettversjonen
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+EMSCRIPTEN_KEEPALIVE void web_touch(int b){touch_bits=b;}
+#endif
 static void input_poll(int players){SDL_GameControllerUpdate();SDL_JoystickUpdate();
   for(int p=0;p<4;p++){int b=0,kb=0;float s=0;if(p<npads)pad_read(&pads[p],&b,&s);
     if(p==0&&npads>=players)key_read(0,&kb);else if(p>=npads&&p-npads<2)key_read(p-npads,&kb);
     // opp/ned paa tastatur er ogsaa gass/brems; det skal ikke gi OK/tilbake i menyen
-    if(kb&B_LEFT)s=-1;if(kb&B_RIGHT)s=1;b|=kb;
+    if(p==0)b|=touch_bits;if(kb&B_LEFT)s=-1;if(kb&B_RIGHT)s=1;b|=kb;
     if((b&B_LEFT)&&!s)s=-1;if((b&B_RIGHT)&&!s)s=1;
     int ed=b&~ctl[p].now;if(kb&(B_UP|B_DOWN))ed&=~(B_GAS|B_BRAKE);
     ctl[p].edge=ed;ctl[p].now=b;ctl[p].steer=s;}}
