@@ -17,10 +17,10 @@ static const TrackDef tracks[4]={
   0xffe3edf5,0xff7fb2dc,0xffeaf2f8,0xff8ea6c0,0xffcfdeeb,0,{O_SNOWPINE,O_SNOWPINE,O_SNOWMAN,O_ROCK},150,2},
  {"BRYGGEKANTEN","SMALE PLANKER OVER SJØEN",80,1,14,{{1000,320},{1420,330},{1720,560},{1640,900},{1290,960},{1240,1260},{1600,1420},{1560,1720},{1130,1740},{880,1440},{560,1620},{310,1330},{480,960},{420,520}},
   {0xff2a6a8e,0xff2f7396,0xffb98a58,0xff7a3b2c,0xffeadfca,0xffd8b07c,0xff2a6a8e,0xff6d5138,0xffbfe6f5,0xffffb52e,0xffff7a1e,0xfff4f4f4,0xff22252c,0xffa9794a},
-  0xfff3cfa6,0xff5a6fb0,0xffffc489,0xff7a6488,0xff4d5470,0,{O_CABIN,O_LAMP,O_BARREL,O_LAMP},70,1},
+  0xfff3cfa6,0xff5a6fb0,0xffffc489,0xff7a6488,0xff4d5470,0,{O_CABIN,O_LAMP,O_BARREL,O_LAMP},70,3},
  {"NORDLYSET","NATTKJØRING UNDER HIMMELLYS",86,0,16,{{1720,1300},{1690,1650},{1330,1720},{1180,1400},{860,1330},{700,1660},{350,1600},{310,1180},{640,960},{420,640},{600,310},{980,360},{1090,740},{1380,840},{1440,420},{1740,560}},
   {0xff27405c,0xff2c4766,0xff4a4f72,0xff35e0b0,0xff8a5cf0,0xffb8a8ff,0xff16304f,0xff35557a,0xff62c8e8,0xffffd23e,0xffff8a2e,0xfff4f4f4,0xff22252c,0xffa9794a},
-  0xff24365a,0xff070b20,0xff2b4470,0xff1a2744,0xff31496c,1,{O_SNOWPINE,O_CRYSTAL,O_CABIN,O_SNOWPINE},150,2}};
+  0xff24365a,0xff070b20,0xff2b4470,0xff1a2744,0xff31496c,1,{O_SNOWPINE,O_CRYSTAL,O_CABIN,O_SNOWPINE},150,4}};
 static const int trk_boost[4][3]={{160,430,0},{330,520,0},{70,400,650},{250,520,0}};
 static u8*map;static u32 pal[256],bg[BGH][BGW],mini[64*64];
 static const TrackDef*T;static int N,curtrk=-1;static float cx[MAXN],cy[MAXN],ca[MAXN],curv[MAXN];

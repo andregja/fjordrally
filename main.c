@@ -21,7 +21,7 @@ static void load_save(void){char*p=SDL_GetPrefPath("fjordrally","fjordrally");if
   FILE*f=fopen(savepath,"r");if(f){for(int i=0;i<4;i++)if(fscanf(f,"%d %d",&besttime[i],&bestlap[i])!=2)break;fclose(f);}}
 static void save(void){if(!savepath[0]||auto_all)return;FILE*f=fopen(savepath,"w");if(f){for(int i=0;i<4;i++)fprintf(f,"%d %d\n",besttime[i],bestlap[i]);fclose(f);}}
 #endif
-static float hear(float x,float y){float b=0;for(int i=0;i<nk;i++)if(K[i].human){float v=1-hypotf(K[i].x-x,K[i].y-y)/500;if(v>b)b=v;}return b;}
+static float hear(float x,float y){float b=0;for(int i=0;i<nk;i++)if(K[i].human&&!auto_all){float v=1-hypotf(K[i].x-x,K[i].y-y)/500;if(v>b)b=v;}return b;}
 static void puff(float x,float y,float z,u32 c,int n,float sp,float r){for(int i=0;i<260&&n;i++)if(!parts[i].life){n--;
   parts[i]=(Part){x+frnd()*6-3,y+frnd()*6-3,z,(frnd()-.5f)*sp,(frnd()-.5f)*sp,frnd()*sp*.6f+.2f,c,14+rnd()%14,r*(.6f+frnd()*.7f)};}}
 static void race_init(int t,int nplayers,int count){track_load(t);nk=count;rt=-240;memset(shots,0,sizeof shots);memset(parts,0,sizeof parts);
@@ -40,7 +40,7 @@ static void use_item(int i){Kart*k=&K[i];if(!k->item||k->roll)return;int t=k->it
   else if(t==I_WAFFLE){k->turbo=100;sfx(S_OK,hear(k->x,k->y));puff(k->x,k->y,14,0xffffc858,14,3,3);}
   else if(t==I_SKI){k->ski=420;sfx(S_BOOST,hear(k->x,k->y));}
   else if(t==I_SNOW3){shoot(i,I_SNOW);if(--k->cnt>0){k->item=t;k->aiw=35;}}
-  else if(t==I_WIND){tone(9,1500,.99996f,.5f*hear(k->x,k->y),.9f);for(int e=0;e<40;e++)for(int q=0;q<260;q++)if(!parts[q].life){float an=e*2*PI/40;parts[q]=(Part){k->x,k->y,8,cosf(an)*9,sinf(an)*9,.6f,e&1?0xffffffff:0xffb8e0ff,24,5};break;}
+  else if(t==I_WIND){sfx(S_WIND,hear(k->x,k->y));for(int e=0;e<40;e++)for(int q=0;q<260;q++)if(!parts[q].life){float an=e*2*PI/40;parts[q]=(Part){k->x,k->y,8,cosf(an)*9,sinf(an)*9,.6f,e&1?0xffffffff:0xffb8e0ff,24,5};break;}
     for(int j=0;j<nk;j++)if(j!=i&&!K[j].resp){Kart*o=&K[j];float dx=o->x-k->x,dy=o->y-k->y,d=hypotf(dx,dy)+.1f;if(d<270){if(o->shield){o->shield=0;continue;}o->kx+=dx/d*4.5f;o->ky+=dy/d*4.5f;o->s*=.45f;o->boost=0;o->shk=16;}}}else shoot(i,t);}
 static void give_item(Kart*k){static const u8 w[4][9]={{8,14,34,0,20,16,0,4,4},{18,18,12,12,8,10,8,6,8},{20,12,4,16,6,10,12,8,12},{26,2,0,20,4,12,12,8,16}};
   if(mode==MODE_TIME){k->item=I_COFFEE;k->roll=40;return;}
@@ -56,7 +56,7 @@ static void ai(Kart*k,int*b,float*st){
     if(t==I_SNOW||t==I_SNOW3){ok=0;for(int i=0;i<nk;i++){float dx=K[i].x-k->x,dy=K[i].y-k->y,d=hypotf(dx,dy);if(d>20&&d<330&&fabsf(wrapa(atan2f(dy,dx)-k->a))<.1f)ok=1;}if(k->aiw<-500)ok=1;}
     if(ok)*b|=B_ITEM;}}
 static void kart_step(int i,int b,int edge,float st){Kart*k=&K[i];const Char*C=&chars[k->ch];
-  if(k->roll)k->roll--;if(k->inv)k->inv--;if(k->shield)k->shield--;if(k->hop)k->hop--;if(k->ski)k->ski--;if(k->shk)k->shk--;
+  if(k->roll){k->roll--;if(k->human&&!auto_all){if(!k->roll)sfx(S_GOT,.9f);else if(k->roll%4==0)sfx(S_TICK,1);}}if(k->inv)k->inv--;if(k->shield)k->shield--;if(k->hop)k->hop--;if(k->ski)k->ski--;if(k->shk)k->shk--;
   {float z=(k->boost||k->burn)&&!k->spin?1:0;k->zoom+=(z-k->zoom)*.12f;}
   if(k->resp){k->resp--;if(k->resp==45){trackpos(k->idx,0,&k->x,&k->y);k->a=ca[k->idx];k->s=0;k->kx=k->ky=k->slip=0;k->drift=k->dch=0;}if(!k->resp)k->inv=90;return;}
   if(rt<0){if(k->human&&(b&B_GAS)){if(k->lapt<200)k->lapt++;}else k->lapt=0;
@@ -112,13 +112,13 @@ static void kart_step(int i,int b,int edge,float st){Kart*k=&K[i];const Char*C=&
   (void)ox;(void)oy;
   if(old>=0&&k->prog>=0&&k->prog/N>old/N&&!k->fin){int lap=k->prog/N;static int gate[NK][LAPS+2];(void)gate;
     if(lap<=laps&&lap>k->ftime){k->ftime=lap;if(!k->best||k->lapt<k->best)k->best=k->lapt;k->lapt=0;
-      if(lap>=laps){k->fin=rt;if(k->human)sfx(S_WIN,1);}else if(k->human)sfx(S_LAP,1);}}
+      if(lap>=laps){k->fin=rt;if(k->human&&!auto_all){int r=1;for(int q=0;q<nk;q++)r+=K[q].fin&&&K[q]!=k;sfx(r<=3?S_WIN:S_LOSE,1);}}else if(k->human&&!auto_all){if(lap==laps-1){sfx(S_FINAL,1);music_rate=1.1f;}else sfx(S_LAP,1);}}}
   for(int j=0;j<ncrates;j++)if(!crates[j].t&&hypotf(crates[j].x-k->x,crates[j].y-k->y)<22){crates[j].t=200;sfx(S_BOX,hear(k->x,k->y));puff(k->x,k->y,12,0xffd89a50,8,3,2.5f);if(!k->item&&!k->fin)give_item(k);}
   for(int j=0;j<nberries;j++)if(!berries[j].t&&fabsf(berries[j].x-k->x)<18&&fabsf(berries[j].y-k->y)<18){berries[j].t=420;k->turbo=clampf(k->turbo+9,0,100);
-    if(k->human)tone(1,880+k->turbo*6,1.0001f,.25f*hear(k->x,k->y),.09f);puff(k->x,k->y,10,0xffffb040,4,2,2);}
+    if(k->human&&!auto_all){float f=hz(76+(int)(k->turbo/9)%12);voice(1,f,f*1.02f,.26f,0,.002f,.12f,0);}puff(k->x,k->y,10,0xffffb040,4,2,2);}
   if(edge&B_ITEM)use_item(i);}
 static void race_step(void){
-  if(rt==-180||rt==-120||rt==-60)sfx(S_BEEP,1);if(rt==0)sfx(S_GO,1);
+  if(!auto_all){if(rt==-180||rt==-120||rt==-60)sfx(S_BEEP,1);if(rt==0)sfx(S_GO,1);}
   for(int i=0;i<nk;i++){Kart*k=&K[i];int b=0,e=0;float st=0;
     if(k->human&&!k->fin&&!auto_all){b=ctl[i].now;e=ctl[i].edge;st=ctl[i].steer;st=st*fabsf(st)*.35f+st*.65f;}
     else{ai(k,&b,&st);e=b&B_ITEM;}
@@ -220,6 +220,14 @@ static void finish_race(void){st=ST_RESULT;sel=0;static const int P[8]={10,8,6,5
   for(int i=0;i<players;i++){if(!K[i].fin)continue;if(!besttime[trk]||K[i].fin<besttime[trk]){besttime[trk]=K[i].fin;newrec=1;}if(!bestlap[trk]||K[i].best<bestlap[trk])bestlap[trk]=K[i].best;}save();play_song(0);}
 static const char*mnames[3]={"CUP","ENKELTLØP","TIDSKJØRING"},*dnames[3]={"ROLIG","FRISK","VILL"};
 static int moved(int e,int*s,int n){int o=*s;if(e&B_UP)*s=(*s+n-1)%n;if(e&B_DOWN)*s=(*s+1)%n;if(o!=*s)sfx(S_MOVE,1);return o!=*s;}
+// motorlyd med fire gir; lette figurer har lysere motor
+static void engines(void){if(!adev)return;SDL_LockAudioDevice(adev);music_gain=st==ST_PAUSE?.35f:st==ST_RACE?.85f:1;
+  for(int i=0;i<4;i++){Kart*k=&K[i];Engine*e=&eng[i];int on=st==ST_RACE&&i<players&&!k->resp;float vol=.21f/sqrtf(players);e->v=e->skid=e->rough=0;if(!on)continue;
+    float g=fabsf(k->s)/VMAX,rev=ctl[i].now&B_GAS?1:0;if(rt<0)g=rev*(.2f+.03f*(rt&3));float q=g*3.7f;int gear=q>3?3:(int)q;
+    e->f=(44+gear*8+(q-gear)*34+(k->boost?14:0))*(1+(chars[k->ch].acc-.0155f)*36);e->load=clampf(.25f+rev*.4f+g*.25f+(k->boost?.3f:0),0,1);e->v=vol*(.55f+.45f*e->load);
+    e->pan=players>1?(players==2?(i?.35f:-.35f):(i&1?.45f:-.45f)):0;int sf=surf(k->x,k->y);
+    if(k->drift&&k->hop<4&&sf!=M_ICE)e->skid=vol*1.15f;if(k->spin)e->skid=vol*1.4f;if(!k->ski&&g>.12f&&(sf==M_OUT||sf==M_ROUGH||sf==M_SHORE))e->rough=1.7f*vol*clampf(g*1.6f,0,1);}
+  SDL_UnlockAudioDevice(adev);}
 static void update(void){tick++;int e=ctl[0].edge;for(int i=1;i<4;i++)if(st!=ST_CHAR)e|=ctl[i].edge;int hold=0;
   for(int i=0;i<4;i++)if((ctl[i].now&B_START)&&(ctl[i].now&B_SEL))hold=1;if(hold){quit=1;return;} // RetroPie-vane: Start+Select avslutter
   switch(st){
@@ -230,7 +238,7 @@ static void update(void){tick++;int e=ctl[0].edge;for(int i=1;i<4;i++)if(st!=ST_
   case ST_HELP:if(e){st=ST_TITLE;sfx(S_OK,1);}break;
   case ST_CHAR:{int all=1;for(int p=0;p<players;p++){int q=ctl[p].edge;if(pready[p]){if(q&B_BACK){pready[p]=0;continue;}continue;}all=0;
       int c=pch[p];if(q&B_LEFT)c=(c&4)|((c+3)&3);if(q&B_RIGHT)c=((c&4)|((c+1)&3));if(q&(B_UP|B_DOWN))c^=4;if(c!=pch[p]){pch[p]=c;sfx(S_MOVE,1);}
-      if(q&B_OK){int t=0;for(int o=0;o<players;o++)if(o!=p&&pready[o]&&pch[o]==c)t=1;if(t)sfx(S_BUMP,1);else{pready[p]=1;sfx(S_OK,1);}}else if(q&B_BACK){st=ST_TITLE;sfx(S_MOVE,1);}}
+      if(q&B_OK){int t=0;for(int o=0;o<players;o++)if(o!=p&&pready[o]&&pch[o]==c)t=1;if(t)sfx(S_BUMP,1);else{pready[p]=1;sfx(S_OK,1);}}else if(q&B_BACK){st=ST_TITLE;sfx(S_BACK,1);}}
     if(all&&st==ST_CHAR){if(mode==MODE_CUP){cuprace=0;trk=0;memset(pts,0,sizeof pts);start_race();}else{st=ST_TRACK;auto_all=1;track_load(trk);nk=0;memset(shots,0,sizeof shots);memset(parts,0,sizeof parts);}}break;}
   case ST_TRACK:{int o=trk;if(e&(B_LEFT|B_UP))trk=(trk+3)&3;if(e&(B_RIGHT|B_DOWN))trk=(trk+1)&3;if(trk!=o){sfx(S_MOVE,1);track_load(trk);}rt++;
     if(e&B_OK){sfx(S_OK,1);start_race();}else if(e&B_BACK){demo();st=ST_CHAR;memset(pready,0,sizeof pready);}break;}
@@ -242,7 +250,7 @@ static void update(void){tick++;int e=ctl[0].edge;for(int i=1;i<4;i++)if(st!=ST_
 #if SDL_VERSION_ATLEAST(2,0,9)
   if(st==ST_RACE&&tick%6==0)for(int i=0;i<players&&i<npads;i++){int hi=K[i].shk?45000:K[i].boost>1?20000:K[i].burn?14000:0;if(hi)SDL_JoystickRumble(pads[i].j,hi,hi/2,130);}
 #endif
-  if(adev){SDL_LockAudioDevice(adev);for(int i=0;i<4;i++){int on=st==ST_RACE&&i<players&&!K[i].resp;eng_v[i]=on?.22f/sqrtf(players):0;if(on){float g=fabsf(K[i].s)/VMAX;if(rt<0&&(ctl[i].now&B_GAS))g=.5f;float tf=48+g*95+(K[i].boost?25:0);eng_f[i]+=(tf-eng_f[i])*.12f;}}SDL_UnlockAudioDevice(adev);}}
+  engines();}
 static void panel(int x,int y,int w,int h){rect_a(x,y,w,h,0xff0e1730,205);frame(x,y,w,h,0xffe8a030);}
 static void backdrop(void){for(int y=0;y<H;y++)for(int x=0;x<W;x++)fb[y*W+x]=((x+y+tick/3)>>4)&1?0xff1b2b4e:0xff1f3158;}
 static void draw(void){char b[80];
@@ -312,6 +320,7 @@ static void frame_step(void){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL
   if(bench&&SDL_GetTicks()-b0>8000){fprintf(stderr,"fps: %.1f\n",frames*1000./(SDL_GetTicks()-b0));quit=1;}}
 int main(int c,char**v){setvbuf(stdout,NULL,_IOLBF,0);
   if(c>2&&!strcmp(v[1],"--test"))return selftest(v[2]);
+  if(c>2&&!strcmp(v[1],"--lyd"))return audiotest(v[2]);
   int windowed=c>1&&!strcmp(v[1],"--window");bench=c>1&&!strcmp(v[1],"--bench");
 #ifdef __EMSCRIPTEN__
   windowed=1;
